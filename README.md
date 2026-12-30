@@ -1,100 +1,83 @@
 # MagRen - File Renamer using Magika
 
-MagRen is a Python script that batch-renames files in a directory based on their content type, detected using the [Magika](https://github.com/google/magika) CLI tool. It identifies the correct file extension (e.g., renaming a mislabeled `.txt` to `.jpg` if it's an image) and applies changes safely with options for dry runs, backups, and recursion.
+MagRen is a Python package and command-line utility that batch-renames files based on content detected by the [Magika](https://github.com/google/magika) CLI.
 
 ## Features
-- **Content-Based Detection**: Uses Magika to analyze file contents and map to standard extensions.
-- **Batch Processing**: Handles multiple files concurrently for efficiency.
-- **Safety Options**:
-  - `--dry-run`: Preview changes without applying them.
-  - `--backup`: Create `.bak` copies before renaming.
-  - `--recursive`: Process subdirectories.
-- **Customizable**: Extension mappings can be overridden via `magren_config.json`.
-- **Rich Output**: Beautiful progress bars, tables, and color-coded summaries using Rich.
-- **Logging**: Detailed logs in `magren.log` for auditing.
+
+- Detect file types from content and map Magika labels to standard extensions.
+- Process folders concurrently with configurable worker counts.
+- Preview changes with `--dry-run`.
+- Process subdirectories with `--recursive`.
+- Preserve originals with unique `.bak` backups.
+- Handle destination conflicts with `skip`, `overwrite`, or `suffix`.
+- Exclude filenames with repeatable glob patterns.
+- Emit Rich terminal tables or structured JSON.
+- Record live renames in `.magren-manifest.json` and restore them with `--undo`.
+- Require confirmation for live runs unless `--yes` is supplied.
 
 ## Installation
-1. Ensure Python 3.8+ is installed.
-2. Install dependencies:
-   ```
-   pip install -r requirements.txt
-   ```
-3. Install Magika CLI:
-   ```
-   pip install magika
-   ```
-   (Magika must be available in your PATH.)
+
+Requires Python 3.10+.
+
+```powershell
+python -m pip install -e ".[dev]"
+```
+
+Magika must be available in `PATH`:
+
+```powershell
+magika --version
+```
 
 ## Usage
-Run the script from the command line:
 
-```
-python MagRen.py /path/to/folder [options]
+```powershell
+magren /path/to/folder --dry-run
+magren /path/to/folder --recursive --backup --strategy suffix
+magren /path/to/folder --strategy skip --exclude "*.tmp" --exclude "*.log"
+magren /path/to/folder --json --yes
+magren /path/to/folder --undo
 ```
 
-If no path is provided, you'll be prompted for one.
+The original script remains available as a compatibility entry point:
+
+```powershell
+python MagRen.py /path/to/folder --dry-run
+```
 
 ### Options
-- `--dry-run`: Simulate renames (no changes made).
-- `--recursive`: Include files in subdirectories.
-- `--backup`: Create backup copies (`.bak`) before renaming.
-- `--config PATH`: Path to custom config file (default: `magren_config.json`).
 
-Example:
-```
-python MagRen.py ~/Downloads --dry-run --recursive
-```
+- `--dry-run`: Preview changes without modifying files.
+- `--recursive`: Include subdirectories.
+- `--backup`: Copy originals before renaming.
+- `--config PATH`: Merge a JSON mapping with the built-in mapping.
+- `--strategy {skip,overwrite,suffix}`: Existing-destination behavior.
+- `--exclude GLOB`: Skip matching filenames; repeatable.
+- `--jobs INTEGER`: Detection worker count.
+- `--json`: Emit structured JSON.
+- `--no-manifest`: Do not create an undo manifest.
+- `--undo`: Restore files recorded by the latest live manifest.
+- `--yes`: Skip interactive live-run confirmation.
+- `--log PATH`: Write logs to a custom location.
+- `--version`: Show the package version.
 
-### Configuration
-Create `magren_config.json` in the project root to override default label-to-extension mappings:
+## Configuration
+
+Create `magren_config.json` to override mappings:
+
 ```json
 {
   "jpeg": ".jpg",
   "unknown": ".vir"
 }
 ```
-The script falls back to built-in mappings if the file doesn't exist or is invalid.
 
-### Output
-- **Progress**: Real-time updates with a progress bar.
-- **Summary Table**: Shows original/new extensions and detected types.
-- **Issues Table**: Details any rename conflicts or failures.
-- **Log File**: `magren.log` captures all actions and errors.
-
-## Example Output
-```
-Processing 5 files in /path/to/folder (recursive: False, dry-run: False, backup: False)...
-
-[green]Renamed: file1.txt (.txt → .jpg, type: jpeg)[/green]
-[blue]Verified: file2.jpg (.jpg, type: jpeg)[/blue]
-[yellow]Skipped (conflict): file3.txt (would rename to .txt → .pdf, type: pdf)[/yellow]
-
-File Renaming Summary
-┌────────────────────┬──────────────┬──────────────┬─────────────────┐
-│ Original Filename  │ Old Ext      │ New Ext      │ Detected Type   │
-├────────────────────┼──────────────┼──────────────┼─────────────────┤
-│ file1.txt          │ .txt         │ .jpg         │ jpeg            │
-│ file2.jpg          │ .jpg         │ .jpg         │ jpeg            │
-│ ...                │ ...          │ ...          │ ...             │
-└────────────────────┴──────────────┴──────────────┴─────────────────┘
-
-Summary: 1 files renamed, 3 verified, 1 other cases, 0 rename issues (0.0% failure rate).
-```
-
-## Limitations
-- Requires Magika CLI; detection may fail for very large files or unsupported types.
-- Backups are simple copies (`.bak` suffix); no versioning.
-- Hidden files (starting with `.`) are skipped.
-- For very large directories, consider limiting recursion depth manually.
+Keys must be non-empty strings. Values must be extensions beginning with `.` and cannot contain path separators.
 
 ## Development
-- **Run Tests**: (Add pytest if needed; currently untested.)
-- **Contribute**: Fork and PR improvements to mappings or features.
-- **License**: MIT (or specify your preference).
 
-## Troubleshooting
-- **Magika not found**: Ensure `magika --version` works in terminal.
-- **Permission errors**: Run with admin rights or check file locks.
-- **Detection failures**: Check `magren.log` for details; update Magika if needed.
-
-For issues, check the log or open a GitHub issue.
+```powershell
+pytest
+ruff check .
+mypy magren
+```
